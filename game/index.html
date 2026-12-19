@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyforge Archipelago — 6 Aircraft, 12 Courses, 48 Rings</title>
+<meta name="description" content="A complete original flight game: six aircraft, twelve island courses, 48-ring championship lines, five modes plus free flight, lit cockpit instruments and a full HUD. Plays offline from static files.">
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#0a1c30; overflow:hidden;
+    font-family:"Segoe UI", system-ui, sans-serif; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(1200px 700px at 50% 30%, #1d4a6b, #060f1e); }
+  canvas { width:1280px; height:720px; max-width:100vw; max-height:100vh;
+    box-shadow:0 24px 80px rgba(0,0,0,.6); border-radius:10px; cursor:crosshair; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1280" height="720" aria-label="Skyforge Archipelago flight game"></canvas></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
