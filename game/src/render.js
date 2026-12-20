@@ -716,7 +716,10 @@ export function drawHangar(ctx, st, view) {
     text(ctx, Math.round(ac.topSpeed * 1.94) + ' kt', x + cardW / 2, y + 182, 13, '#37e0c8', 'center', 800);
   });
   const ac = AIRCRAFT[st.selAircraft];
-  text(ctx, ac.maker + ' — ' + ac.blurb, w / 2, 352, 18, '#dff2ff', 'center', 700);
+  text(ctx, ac.maker + ' — ' + ac.blurb, w / 2, 348, 18, '#dff2ff', 'center', 700);
+  text(ctx, 'CAMPAIGN ' + '★'.repeat(st.campaignStars || 0) + '☆'.repeat(Math.max(0, 12 - (st.campaignStars || 0))) +
+    '  ·  Livery: ' + (st.liveryName || 'Factory') + ' (L to change)  ·  Q/E barrel roll in flight',
+    w / 2, 370, 16, '#ffe9a0', 'center', 900);
   // Course grid (12)
   const cols = 6, cw = (w - 90) / cols;
   COURSES.forEach((c, i) => {
@@ -798,6 +801,17 @@ export function drawTraffic(ctx, st, view, cam) {
     drawAircraft(ctx, ghost, view, p.x, p.y, s, rv.bank, 0.52);
     if (p.fwd < 2600) text(ctx, rv.name, p.x, p.y - 74 * s - 12, 14, '#fff', 'center', 800);
   }
+  if (st.ghost && st.ghost.visible) {
+    const p = project(cam, st.ghost.x, st.ghost.y, st.ghost.z, view);
+    if (p && p.fwd < 8000) {
+      ctx.globalAlpha = 0.55;
+      const ghost = { ...st, aircraft: { ...st.aircraft, accent: '#7ee8fa', body: '#dff6ff', wing: '#a8d8f0' },
+        plane: { ...st.plane, bank: st.ghost.bank }, boosting: false, gear: false, flaps: false };
+      drawAircraft(ctx, ghost, view, p.x, p.y, Math.max(0.05, Math.min(0.42, 300 / p.fwd)), st.ghost.bank, 0.52);
+      ctx.globalAlpha = 1;
+      if (p.fwd < 2600) text(ctx, 'GHOST · YOUR BEST', p.x, p.y - 44, 13, '#b8f0ff', 'center', 900);
+    }
+  }
   for (const b of st.balloons || []) {
     const p = project(cam, b.x, b.y + Math.sin(st.t * 0.5 + b.phase) * 18, b.z, view);
     if (!p || p.fwd > 10000) continue;
@@ -811,6 +825,31 @@ export function drawTraffic(ctx, st, view, cam) {
     ctx.moveTo(p.x + r * 0.4, p.y + r); ctx.lineTo(p.x + r * 0.18, p.y + r * 1.55); ctx.stroke();
     ctx.fillStyle = '#8a5a33'; ctx.fillRect(p.x - r * 0.24, p.y + r * 1.5, r * 0.48, r * 0.36);
   }
+  for (const th of st.thermals || []) {
+    const p = project(cam, th.x, th.y, th.z, view);
+    if (!p || p.fwd > 9000) continue;
+    const wdt = Math.max(10, 9000 / p.fwd), hgt = Math.max(30, 26000 / p.fwd);
+    ctx.strokeStyle = 'rgba(255,230,160,0.75)'; ctx.lineWidth = 2.6;
+    for (let ringI = 0; ringI < 4; ringI++) {
+      const yy = p.y - ((st.t * 46 + ringI * hgt / 4) % hgt);
+      ctx.globalAlpha = 0.75 - ringI * 0.14;
+      ctx.beginPath(); ctx.ellipse(p.x, yy, wdt * (0.5 + ringI * 0.16), wdt * 0.18, 0, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (p.fwd < 3000) text(ctx, 'THERMAL ↑', p.x, p.y - hgt - 14, 14, '#ffe9a0', 'center', 900);
+  }
+  for (const fw of st.fireworks || []) {
+    const p = project(cam, fw.x, fw.y, fw.z, view);
+    if (!p) continue;
+    const age = (st.t * 0.55 + fw.phase) % 1;
+    for (let spark = 0; spark < 22; spark++) {
+      const a = spark / 22 * Math.PI * 2;
+      const rad = age * Math.max(24, 15000 / p.fwd);
+      ctx.fillStyle = fw.color; ctx.globalAlpha = 1 - age;
+      ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * rad, p.y + Math.sin(a) * rad + age * age * 36, 3.2, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.strokeStyle = 'rgba(20,34,52,0.85)'; ctx.lineWidth = 2.4;
   for (const flock of st.flocks || []) {
     const base = project(cam, flock.x, flock.y, flock.z, view);
@@ -822,4 +861,11 @@ export function drawTraffic(ctx, st, view, cam) {
       ctx.beginPath(); ctx.moveTo(bx - 11, by + flap); ctx.quadraticCurveTo(bx, by - 5, bx + 11, by + flap); ctx.stroke();
     }
   }
+}
+
+export function drawTitleRibbon(ctx, st, view) {
+  const { w } = view;
+  panel(ctx, w / 2 - 430, 104, 860, 74, 'rgba(8,20,38,0.82)');
+  text(ctx, '✈ SKYFORGE ARCHIPELAGO', w / 2, 128, 34, '#fff', 'center', 900);
+  text(ctx, '6 AIRCRAFT · 12 COURSES · 48 RINGS · 6 MODES · 8 RIVALS · CAMPAIGN', w / 2, 158, 17, '#ffd23f', 'center', 900);
 }

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/mrzaepudin40/skyforge-archipelago/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/mrzaepudin40/skyforge-archipelago/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-**6 aircraft · 12 courses · 48 rings · 6 modes + free flight · 24 liveries · 8 rival pilots**
+**6 aircraft · 12 courses · 48 rings · 6 modes + free flight · 24 liveries · 8 rival pilots · campaign + ghost replay**
 
 A complete, original flight game that plays offline in a desktop browser from
 static files — no build step, no network requests, no libraries. Open
@@ -41,6 +41,7 @@ wind turbines, sailboats and aircraft carriers.
 - Energy-exchange flight model: dives gain speed, climbs bleed it, stalls
   drop the nose; wind, fuel, hull damage, G-force, medals and ranks
 - Living traffic: 8 named rival pilots flying the ring line, hot-air balloons, bird flocks; 24 liveries (L in the hangar)
+- Campaign stars across all 12 courses, ghost replay of your best line, thermal updraft columns that lift gliders, gusting crosswinds and harbor fireworks
 - Procedural WebAudio engine, wind, ring chimes and fanfare — no audio files
 
 ## Screenshots

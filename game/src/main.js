@@ -3,7 +3,7 @@
 import { AIRCRAFT, COURSES, MODES, CALLOUTS, LIVERIES, RIVALS, rankFor, medalFor } from './data.js';
 import { buildWorld, terrainHeight, angleWrap, WORLD } from './world.js';
 import { drawSky, drawSea, drawWorld, drawWeather, drawAircraft, drawCockpit,
-  drawHUD, drawHangar, drawResults, drawPause } from './render.js';
+  drawHUD, drawHangar, drawResults, drawPause, drawTitleRibbon } from './render.js';
 import { SkyAudio } from './audio.js';
 
 const canvas = document.getElementById('game');
@@ -15,7 +15,7 @@ const shot = params.get('shot');
 
 const st = {
   screen: 'hangar', t: 0, camera: 'chase',
-  selAircraft: 1, selCourse: 0, selMode: 0, selLivery: 0, rivals: [], balloons: [], flocks: [], roll: 0, rollDir: 0, stunts: 0, rivalBoard: '',
+  selAircraft: 1, selCourse: 0, selMode: 0, selLivery: 0, rivals: [], balloons: [], flocks: [], roll: 0, rollDir: 0, stunts: 0, rivalBoard: '', thermals: [], fireworks: [], ghost: null, ghostPath: [], campaignStars: 0, liveryName: 'Factory', gust: 0,
   aircraft: AIRCRAFT[1], course: COURSES[0], mode: MODES[0], world: null,
   plane: { x: 0, y: 320, z: -2600, heading: 0, pitch: 0, bank: 0, speed: 150, vy: 0, throttle: 0.72 },
   score: 0, combo: 1, bestCombo: 1, nextRing: 0, ringsDone: 0, ringsTotal: 48,
@@ -44,7 +44,7 @@ function flash(s) { st.flash = s; st.flashUntil = st.t + 1.6; }
 
 function startFlight() {
   st.aircraft = { ...AIRCRAFT[st.selAircraft] };
-  const livery = LIVERIES[st.selLivery];
+  const livery = LIVERIES[st.selLivery]; st.liveryName = livery.name;
   if (livery.accent) st.aircraft.accent = livery.accent;
   st.course = COURSES[st.selCourse];
   st.mode = MODES[st.selMode];
@@ -75,6 +75,19 @@ function startFlight() {
   st.flocks = Array.from({ length: 5 }, (_, i) => ({
     x: Math.sin(i * 1.9) * 2600, z: Math.cos(i * 1.9) * 2600, y: 380 + i * 70, heading: i,
   }));
+  st.thermals = st.world.islands.slice(1, 9).map((isl, i) => ({
+    x: isl.x, z: isl.z, y: 120, lift: 16 + (i % 4) * 7,
+  }));
+  st.fireworks = Array.from({ length: 5 }, (_, i) => ({
+    x: Math.sin(i * 2.6) * 2400, z: Math.cos(i * 2.6) * 2400, y: 560 + (i % 3) * 120,
+    phase: i * 0.23, color: ['#ffd23f', '#ff5a8a', '#37e0c8', '#7c5cff', '#ff9a5c'][i],
+  }));
+  st.ghostPath = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('skyforge-ghost-' + st.course.id) || '[]');
+    st.ghost = saved.length > 20 ? { path: saved, idx: 0, visible: true, x: saved[0][0], y: saved[0][1], z: saved[0][2], bank: 0 } : null;
+    st.campaignStars = COURSES.filter(c => Number(localStorage.getItem('skyforge-best-' + c.id) || 0) > 0).length;
+  } catch { st.ghost = null; }
   say(CALLOUTS.start); flash(st.mode.name);
   audio.ensure();
 }
@@ -87,6 +100,8 @@ function endFlight(finished) {
   try {
     st.bestScore = Math.max(st.score, Number(localStorage.getItem(key) || 0));
     localStorage.setItem(key, String(st.bestScore));
+    if (st.ghostPath.length > 20) localStorage.setItem('skyforge-ghost-' + st.course.id, JSON.stringify(st.ghostPath));
+    st.campaignStars = COURSES.filter(c => Number(localStorage.getItem('skyforge-best-' + c.id) || 0) > 0).length;
   } catch { st.bestScore = st.score; }
   const board = [...st.rivals.map(rv => ({ name: rv.name, score: Math.round(rv.score) })),
     { name: 'YOU', score: st.score }].sort((a, b) => b.score - a.score);
@@ -154,7 +169,7 @@ addEventListener('pointerup', () => mouse.down = false);
 
 function syncSelection() {
   st.aircraft = { ...AIRCRAFT[st.selAircraft] };
-  const livery = LIVERIES[st.selLivery];
+  const livery = LIVERIES[st.selLivery]; st.liveryName = livery.name;
   if (livery.accent) st.aircraft.accent = livery.accent;
   st.course = COURSES[st.selCourse];
   st.mode = MODES[st.selMode];
@@ -347,6 +362,7 @@ function draw() {
   drawWeather(ctx, st, view);
   if (st.screen === 'flight') {
     drawHUD(ctx, st, view);
+    if (st.elapsed < 6 || shot === 'cover') drawTitleRibbon(ctx, st, view);
     if (st.camera === 'cockpit') drawCockpit(ctx, st, view);
     if (st.paused) drawPause(ctx, st, view);
   } else if (st.screen === 'hangar') drawHangar(ctx, st, view);
@@ -405,7 +421,15 @@ function setupShot(name) {
     st.flocks[0].y = st.plane.y + 90;
     if (name === 'canyon') { st.stunts = 7; st.score = 9120; }
   }
-  if (name === 'hangar') { st.screen = 'hangar'; syncSelection(); st.t = 12.4; }
+  st.campaignStars = 7; st.liveryName = LIVERIES[st.selLivery].name;
+  if (name === 'cover') {
+    st.thermals[0].x = st.plane.x + 900; st.thermals[0].z = st.plane.z + 1500;
+    st.fireworks[0].x = st.plane.x - 800; st.fireworks[0].z = st.plane.z + 2600; st.fireworks[0].y = 620;
+    st.ghost = { path: [[0,0,0]], idx: 0, visible: true,
+      x: st.plane.x + Math.sin(st.plane.heading) * 1250 - 520,
+      z: st.plane.z + Math.cos(st.plane.heading) * 1250, y: st.plane.y + 70, bank: 0.35 };
+  }
+  if (name === 'hangar') { st.screen = 'hangar'; syncSelection(); st.t = 12.4; st.campaignStars = 7; }
   draw();
 }
 
@@ -422,6 +446,23 @@ else {
 }
 
 function updateTraffic(dt) {
+  st.gust = Math.sin(st.t * 0.7) * st.course.wind;
+  for (const th of st.thermals) {
+    if (Math.hypot(st.plane.x - th.x, st.plane.z - th.z) < 340 && st.plane.y < 900) {
+      st.plane.vy += th.lift * dt * 2.2;
+      st.plane.y += th.lift * dt;
+      if (!th.announced) { th.announced = true; flash('THERMAL LIFT ↑'); }
+    } else th.announced = false;
+  }
+  if (Math.floor(st.elapsed * 2) !== Math.floor((st.elapsed - dt) * 2)) {
+    st.ghostPath.push([Math.round(st.plane.x), Math.round(st.plane.y), Math.round(st.plane.z)]);
+    if (st.ghostPath.length > 900) st.ghostPath.shift();
+  }
+  if (st.ghost && st.ghost.path.length) {
+    st.ghost.idx = Math.min(st.ghost.path.length - 1, Math.floor(st.elapsed * 2));
+    const gp = st.ghost.path[st.ghost.idx];
+    st.ghost.x = gp[0]; st.ghost.y = gp[1]; st.ghost.z = gp[2];
+  }
   for (const rv of st.rivals) {
     const ring = st.world.rings[rv.ringIdx];
     const want = Math.atan2(ring.x - rv.x, ring.z - rv.z);
