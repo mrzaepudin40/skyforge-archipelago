@@ -79,6 +79,8 @@ export const MODES = [
     blurb:'Short ring approach, then trap on the deck. Gentle hands win.' },
   { id:'storm-delivery', name:'STORM DELIVERY', icon:'✉', timeLimit:360,
     blurb:'Deliver 12 crates to lit drop zones through the weather.' },
+  { id:'airshow', name:'AIRSHOW', icon:'★', timeLimit:240,
+    blurb:'Stunt scoring: barrel rolls (Q/E), low passes, ring threading, near-miss bonuses.' },
   { id:'free-flight', name:'FREE FLIGHT', icon:'✈', timeLimit:0,
     blurb:'No timer, no score. Explore the archipelago at your own pace.' },
 ];
@@ -126,3 +128,29 @@ export function medalFor(score, par) {
   if (score >= par * 18) return MEDALS[0];
   return null;
 }
+
+export const LIVERIES = [
+  { id:'factory', name:'Factory', accent:null },
+  { id:'sunset', name:'Sunset Stripe', accent:'#ff5a3c' },
+  { id:'mint', name:'Mint Racer', accent:'#2ee6a8' },
+  { id:'royal', name:'Royal Gold', accent:'#ffd23f' },
+];
+export const RIVALS = [
+  { name:'Mira "Comet" Vale', skill:0.94, color:'#ff5a8a' },
+  { name:'Juno Park', skill:0.9, color:'#37e0c8' },
+  { name:'Captain Rook', skill:0.87, color:'#ffd23f' },
+  { name:'Sable Quinn', skill:0.84, color:'#7c5cff' },
+  { name:'Theo Marlin', skill:0.8, color:'#4ab8ff' },
+  { name:'Ivy Solace', skill:0.76, color:'#8aff9a' },
+  { name:'Duke Harrow', skill:0.72, color:'#ff9a5c' },
+  { name:'Pip Larkspur', skill:0.66, color:'#f2f2f2' },
+];
+export const LANDMARKS = ['Lighthouse Point','Turbine Ridge','Pagoda Headland','Carrier Row',
+  'Ember Caldera','Neon Harbor','Frostbite Gate','Sakura Shore','Golden Windmills',
+  'Aurora Fjord','Mesa Teeth','Skyforge Summit'];
+export const STUNTS = [
+  { id:'barrel-roll', name:'Barrel Roll', points:750 },
+  { id:'low-pass', name:'Low Pass', points:500 },
+  { id:'near-miss', name:'Near Miss', points:650 },
+  { id:'golden-ring', name:'Golden Ring', points:1500 },
+];

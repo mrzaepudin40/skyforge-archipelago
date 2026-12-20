@@ -1,6 +1,6 @@
 // SKYFORGE ARCHIPELAGO — flight model, game modes, input, shot scenes.
 // Chase/cockpit/tower cameras, 6 aircraft, 12 courses, 48 rings, 5 modes.
-import { AIRCRAFT, COURSES, MODES, CALLOUTS, rankFor, medalFor } from './data.js';
+import { AIRCRAFT, COURSES, MODES, CALLOUTS, LIVERIES, RIVALS, rankFor, medalFor } from './data.js';
 import { buildWorld, terrainHeight, angleWrap, WORLD } from './world.js';
 import { drawSky, drawSea, drawWorld, drawWeather, drawAircraft, drawCockpit,
   drawHUD, drawHangar, drawResults, drawPause } from './render.js';
@@ -15,7 +15,7 @@ const shot = params.get('shot');
 
 const st = {
   screen: 'hangar', t: 0, camera: 'chase',
-  selAircraft: 1, selCourse: 0, selMode: 0,
+  selAircraft: 1, selCourse: 0, selMode: 0, selLivery: 0, rivals: [], balloons: [], flocks: [], roll: 0, rollDir: 0, stunts: 0, rivalBoard: '',
   aircraft: AIRCRAFT[1], course: COURSES[0], mode: MODES[0], world: null,
   plane: { x: 0, y: 320, z: -2600, heading: 0, pitch: 0, bank: 0, speed: 150, vy: 0, throttle: 0.72 },
   score: 0, combo: 1, bestCombo: 1, nextRing: 0, ringsDone: 0, ringsTotal: 48,
@@ -28,6 +28,7 @@ const st = {
     if (this.mode.id === 'storm-delivery') return `Deliver crates: ${this.dropsDone} / 12 drop zones`;
     if (this.mode.id === 'carrier-landing') return this.nextRing < 8
       ? `Approach rings: ${this.nextRing} / 8` : 'Trap on the carrier deck!';
+    if (this.mode.id === 'airshow') return `Airshow stunts: ${this.stunts} · Q/E barrel roll`;
     if (this.mode.id === 'free-flight') return 'Explore the archipelago — land anywhere you like';
     if (this.mode.id === 'canyon-slalom') return `Low gates below 220 m: ring ${Math.min(this.nextRing + 1, 48)} of 48`;
     return `Fly ring ${Math.min(this.nextRing + 1, 48)} of 48 — gold arrow`;
@@ -42,7 +43,9 @@ function say(list) {
 function flash(s) { st.flash = s; st.flashUntil = st.t + 1.6; }
 
 function startFlight() {
-  st.aircraft = AIRCRAFT[st.selAircraft];
+  st.aircraft = { ...AIRCRAFT[st.selAircraft] };
+  const livery = LIVERIES[st.selLivery];
+  if (livery.accent) st.aircraft.accent = livery.accent;
   st.course = COURSES[st.selCourse];
   st.mode = MODES[st.selMode];
   st.world = buildWorld(st.course);
@@ -57,6 +60,21 @@ function startFlight() {
   st.gear = st.mode.id === 'carrier-landing'; st.flaps = false;
   st.finished = false; st.medal = null; st.topSpeedSeen = 0; st.maxAlt = 0;
   st.landings = 0; st.dropsDone = 0; st.paused = false; st.screen = 'flight';
+  st.stunts = 0; st.roll = 0; st.rollDir = 0;
+  st.rivals = RIVALS.map((rv, i) => {
+    const ring = st.world.rings[(i * 5 + 3) % 48];
+    return { ...rv, x: ring.x, y: ring.y + 30, z: ring.z, heading: ring.heading,
+      speed: 120 + rv.skill * 90, bank: -0.3, ringIdx: (i * 5 + 3) % 48, score: 0 };
+  });
+  st.balloons = Array.from({ length: 7 }, (_, i) => ({
+    x: Math.sin(i * 2.4 + st.course.seed % 9) * (1500 + i * 620),
+    z: Math.cos(i * 2.4 + st.course.seed % 9) * (1500 + i * 620),
+    y: 420 + (i % 3) * 150, phase: i * 1.3,
+    colors: [['#ff5a3c', '#ffd23f', '#fff'], ['#2a7fd4', '#37e0c8', '#fff'], ['#ff5a8a', '#7c5cff', '#fff']][i % 3],
+  }));
+  st.flocks = Array.from({ length: 5 }, (_, i) => ({
+    x: Math.sin(i * 1.9) * 2600, z: Math.cos(i * 1.9) * 2600, y: 380 + i * 70, heading: i,
+  }));
   say(CALLOUTS.start); flash(st.mode.name);
   audio.ensure();
 }
@@ -70,6 +88,9 @@ function endFlight(finished) {
     st.bestScore = Math.max(st.score, Number(localStorage.getItem(key) || 0));
     localStorage.setItem(key, String(st.bestScore));
   } catch { st.bestScore = st.score; }
+  const board = [...st.rivals.map(rv => ({ name: rv.name, score: Math.round(rv.score) })),
+    { name: 'YOU', score: st.score }].sort((a, b) => b.score - a.score);
+  st.rivalBoard = board.slice(0, 4).map((r, i) => `${i + 1}. ${r.name} ${r.score.toLocaleString()}`).join('   ·   ');
   if (finished) audio.fanfare();
 }
 
@@ -85,6 +106,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp') st.selCourse = (st.selCourse + 11) % 12;
     if (e.code === 'ArrowDown') st.selCourse = (st.selCourse + 1) % 12;
     if (e.code === 'Tab') st.selMode = (st.selMode + 1) % MODES.length;
+    if (e.code === 'KeyL') st.selLivery = (st.selLivery + 1) % LIVERIES.length;
     if (e.code === 'Enter' || e.code === 'Space') startFlight();
     syncSelection();
   } else if (st.screen === 'flight') {
@@ -93,6 +115,9 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyC') st.camera = st.camera === 'chase' ? 'cockpit' : st.camera === 'cockpit' ? 'tower' : 'chase';
     if (e.code === 'KeyG') { st.gear = !st.gear; flash(st.gear ? 'GEAR DOWN' : 'GEAR UP'); }
     if (e.code === 'KeyF') { st.flaps = !st.flaps; flash(st.flaps ? 'FLAPS DOWN' : 'FLAPS UP'); }
+    if ((e.code === 'KeyQ' || e.code === 'KeyE') && !st.rollDir) {
+      st.rollDir = e.code === 'KeyQ' ? -1 : 1; st.roll = 0;
+    }
     if (e.code === 'KeyR') startFlight();
     if (e.code === 'Escape') st.screen = 'hangar';
   } else if (st.screen === 'results') {
@@ -117,7 +142,7 @@ canvas.addEventListener('pointerdown', (e) => {
       const col = Math.min(5, Math.max(0, Math.floor((x - 30) / (cardW + 6))));
       st.selCourse = Math.min(11, col + (y > 458 ? 6 : 0));
     }
-    if (y > 548 && y < 610) st.selMode = Math.min(5, Math.max(0, Math.floor((x - 30) / ((1280 - 90) / 6 + 6))));
+    if (y > 548 && y < 610) st.selMode = Math.min(MODES.length - 1, Math.max(0, Math.floor((x - 30) / ((1280 - 90) / MODES.length + 6))));
     if (y > 656 && y < 710 && x > 430 && x < 850) startFlight();
     syncSelection(); audio.click();
   } else if (st.screen === 'results') {
@@ -128,7 +153,9 @@ canvas.addEventListener('pointerdown', (e) => {
 addEventListener('pointerup', () => mouse.down = false);
 
 function syncSelection() {
-  st.aircraft = AIRCRAFT[st.selAircraft];
+  st.aircraft = { ...AIRCRAFT[st.selAircraft] };
+  const livery = LIVERIES[st.selLivery];
+  if (livery.accent) st.aircraft.accent = livery.accent;
   st.course = COURSES[st.selCourse];
   st.mode = MODES[st.selMode];
   st.world = buildWorld(st.course);
@@ -199,6 +226,21 @@ function update(dt) {
   for (const c of st.world.clouds) { c.x += c.drift * dt; if (c.x > 9000) c.x = -9000; }
   audio.setFlight(p.throttle, p.speed / ac.topSpeed, st.boosting);
   if (st.stalling && Math.random() < dt * 0.8) audio.warning();
+  updateTraffic(dt);
+  if (st.rollDir) {
+    st.roll += st.rollDir * dt * Math.PI * 1.7;
+    if (Math.abs(st.roll) >= Math.PI * 2) {
+      st.roll = 0; st.rollDir = 0; st.stunts++;
+      const pts = st.mode.id === 'airshow' ? 750 : 250;
+      st.score += pts; flash('BARREL ROLL +' + pts); audio.ring(6);
+    }
+  }
+  if (st.mode.id === 'airshow') {
+    const ground = terrainHeight(st.world, p.x, p.z);
+    if (p.y - ground < 55 && p.speed > 130 && !st.lowPassArmed) {
+      st.lowPassArmed = true; st.stunts++; st.score += 500; flash('LOW PASS +500'); audio.ring(4);
+    } else if (p.y - ground > 140) st.lowPassArmed = false;
+  }
   checkRings(dt);
   checkGround();
 }
@@ -295,7 +337,7 @@ function draw() {
     ctx.fillStyle = 'rgba(0,20,40,0.35)';
     ctx.beginPath(); ctx.ellipse(640, Math.min(690, view.horizon + 190 * shScale + st.plane.y * 0.05),
       190 * shScale, 30 * shScale, 0, 0, 7); ctx.fill();
-    drawAircraft(ctx, st, view, 640, 548, 1.12, undefined, 0.52);
+    drawAircraft(ctx, st, view, 640, 548, 1.12, st.plane.bank + (st.roll || 0), 0.52);
   } else if (st.camera === 'cockpit') {
     drawCockpit(ctx, st, view);
   } else { // tower: aircraft small against the field, HUD still live
@@ -316,7 +358,7 @@ function setupShot(name) {
   const scenes = {
     cover:   { aircraft: 1, course: 0, mode: 0, camera: 'chase' },
     hangar:  { aircraft: 5, course: 4, mode: 0, camera: 'chase' },
-    canyon:  { aircraft: 3, course: 2, mode: 2, camera: 'chase' },
+    canyon:  { aircraft: 3, course: 2, mode: 5, camera: 'chase' },
     landing: { aircraft: 0, course: 4, mode: 3, camera: 'cockpit' },
   };
   const s = scenes[name] || scenes.cover;
@@ -349,6 +391,20 @@ function setupShot(name) {
     st.callout = 'Tower: Carrier in sight. Gear down, call the ball.';
     st.calloutUntil = 99;
   }
+  if (name === 'cover' || name === 'canyon') {
+    st.rivals.slice(0, 3).forEach((rv, i) => {
+      rv.x = st.plane.x + Math.sin(st.plane.heading) * (950 + i * 480) + (i - 1) * 430;
+      rv.z = st.plane.z + Math.cos(st.plane.heading) * (950 + i * 480);
+      rv.y = st.plane.y + 36 - i * 22; rv.bank = -0.4 + i * 0.25;
+    });
+    st.balloons[0].x = st.plane.x + Math.sin(st.plane.heading) * 1900 - 700;
+    st.balloons[0].z = st.plane.z + Math.cos(st.plane.heading) * 1900;
+    st.balloons[0].y = st.plane.y + 190;
+    st.flocks[0].x = st.plane.x + Math.sin(st.plane.heading) * 900 + 420;
+    st.flocks[0].z = st.plane.z + Math.cos(st.plane.heading) * 900;
+    st.flocks[0].y = st.plane.y + 90;
+    if (name === 'canyon') { st.stunts = 7; st.score = 9120; }
+  }
   if (name === 'hangar') { st.screen = 'hangar'; syncSelection(); st.t = 12.4; }
   draw();
 }
@@ -363,4 +419,33 @@ else {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+function updateTraffic(dt) {
+  for (const rv of st.rivals) {
+    const ring = st.world.rings[rv.ringIdx];
+    const want = Math.atan2(ring.x - rv.x, ring.z - rv.z);
+    const diff = angleWrap(want - rv.heading);
+    rv.heading = angleWrap(rv.heading + Math.max(-0.7, Math.min(0.7, diff)) * dt * 1.4);
+    rv.bank += ((diff > 0 ? 0.55 : -0.55) - rv.bank) * Math.min(1, dt * 2);
+    rv.x += Math.sin(rv.heading) * rv.speed * dt;
+    rv.z += Math.cos(rv.heading) * rv.speed * dt;
+    rv.y += (ring.y + 26 - rv.y) * Math.min(1, dt * 0.7);
+    if (Math.hypot(rv.x - ring.x, rv.z - ring.z) < 150) {
+      rv.ringIdx = (rv.ringIdx + 1) % 48;
+      rv.score += 420 * rv.skill;
+    }
+    // Near-miss bonus when a rival flashes past the player
+    const d = Math.hypot(rv.x - st.plane.x, rv.y - st.plane.y, rv.z - st.plane.z);
+    if (d < 85 && !rv.nearMissed) {
+      rv.nearMissed = true; st.stunts++;
+      const pts = st.mode.id === 'airshow' ? 650 : 200;
+      st.score += pts; flash('NEAR MISS — ' + rv.name + ' +' + pts); audio.ring(8);
+    } else if (d > 420) rv.nearMissed = false;
+  }
+  for (const f of st.flocks) {
+    f.heading += dt * 0.05;
+    f.x += Math.sin(f.heading) * 34 * dt;
+    f.z += Math.cos(f.heading) * 34 * dt;
+  }
 }

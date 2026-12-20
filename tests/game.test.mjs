@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { AIRCRAFT, COURSES, MODES, rankFor, medalFor } from '../game/src/data.js';
 import { buildWorld, terrainHeight, project, headingDeg, compassPoint } from '../game/src/world.js';
 
-test('catalogue scale: 6 aircraft, 12 courses, 6 modes', () => {
+test('catalogue scale: 6 aircraft, 12 courses, 7 modes', () => {
   assert.equal(AIRCRAFT.length, 6);
   assert.equal(COURSES.length, 12);
-  assert.equal(MODES.length, 6);
+  assert.equal(MODES.length, 7);
   assert.equal(new Set(AIRCRAFT.map(a => a.id)).size, 6);
   assert.equal(new Set(COURSES.map(c => c.id)).size, 12);
 });

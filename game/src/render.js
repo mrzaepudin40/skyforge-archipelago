@@ -271,6 +271,7 @@ export function drawWorld(ctx, st, view) {
     }
     ctx.restore();
   }
+  drawTraffic(ctx, st, view, cam);
   drawClouds(ctx, st, view, cam);
 }
 
@@ -701,7 +702,7 @@ export function drawHangar(ctx, st, view) {
   const { w, h } = view;
   ctx.fillStyle = 'rgba(4,12,24,0.42)'; ctx.fillRect(0, 0, w, h);
   text(ctx, '✈ SKYFORGE ARCHIPELAGO', w / 2, 58, 58, '#fff', 'center', 900);
-  text(ctx, '6 AIRCRAFT  ·  12 COURSES  ·  48 RINGS  ·  5 MODES + FREE FLIGHT', w / 2, 102, 24, '#ffd23f', 'center', 900);
+  text(ctx, '6 AIRCRAFT  ·  12 COURSES  ·  48 RINGS  ·  6 MODES  ·  24 LIVERIES  ·  8 RIVALS', w / 2, 102, 24, '#ffd23f', 'center', 900);
   // Aircraft cards
   const cardW = (w - 90) / 6;
   AIRCRAFT.forEach((ac, i) => {
@@ -731,7 +732,7 @@ export function drawHangar(ctx, st, view) {
     const x = 30 + i * (mw + 6), y = 548, sel = i === st.selMode;
     panel(ctx, x, y, mw, 62, sel ? 'rgba(10,70,60,0.94)' : 'rgba(8,18,32,0.78)');
     if (sel) { ctx.strokeStyle = '#37e0c8'; ctx.lineWidth = 3; rr(ctx, x, y, mw, 62, 10); ctx.stroke(); }
-    text(ctx, m.icon + ' ' + m.name, x + mw / 2, y + 31, 15.5, sel ? '#8affea' : '#fff', 'center', 900);
+    text(ctx, m.icon + ' ' + m.name, x + mw / 2, y + 31, mw < 180 ? 13.5 : 15.5, sel ? '#8affea' : '#fff', 'center', 900);
   });
   text(ctx, MODES[st.selMode].blurb, w / 2, 636, 18, '#dff2ff', 'center', 700);
   // Launch button + controls hint
@@ -763,6 +764,10 @@ export function drawResults(ctx, st, view) {
     text(ctx, k, w / 2 - 290, y, 19, '#cfe8ff', 'left', 700);
     text(ctx, v, w / 2 + 290, y, 20, '#fff', 'right', 900);
   });
+  if (st.rivalBoard) {
+    text(ctx, 'RIVAL BOARD', w / 2, 598, 15, '#7ee8fa', 'center', 900);
+    text(ctx, st.rivalBoard, w / 2, 618, 14.5, '#dff2ff', 'center', 700);
+  }
   rr(ctx, w / 2 - 300, 622, 290, 50, 12); ctx.fillStyle = '#ff7847'; ctx.fill();
   text(ctx, '↻ FLY AGAIN (R)', w / 2 - 155, 647, 21, '#fff', 'center', 900);
   rr(ctx, w / 2 + 10, 622, 290, 50, 12); ctx.fillStyle = '#2a7fd4'; ctx.fill();
@@ -780,4 +785,41 @@ export function drawPause(ctx, st, view) {
     text(ctx, v, w / 2 - 60, y, 17, '#dff2ff', 'left', 700);
   });
   text(ctx, 'P resume · R restart · Esc hangar', w / 2, 566, 18, '#9fd0f0', 'center', 800);
+}
+
+// Rival pilots on the ring line, hot-air balloons and bird flocks: living traffic.
+export function drawTraffic(ctx, st, view, cam) {
+  for (const rv of st.rivals || []) {
+    const p = project(cam, rv.x, rv.y, rv.z, view);
+    if (!p || p.fwd > 9000) continue;
+    const s = Math.max(0.05, Math.min(0.42, 300 / p.fwd));
+    const ghost = { ...st, aircraft: { ...st.aircraft, accent: rv.color, body: '#e8eef4', wing: '#cfd9e4' },
+      plane: { ...st.plane, bank: rv.bank }, boosting: false, gear: false, flaps: false };
+    drawAircraft(ctx, ghost, view, p.x, p.y, s, rv.bank, 0.52);
+    if (p.fwd < 2600) text(ctx, rv.name, p.x, p.y - 74 * s - 12, 14, '#fff', 'center', 800);
+  }
+  for (const b of st.balloons || []) {
+    const p = project(cam, b.x, b.y + Math.sin(st.t * 0.5 + b.phase) * 18, b.z, view);
+    if (!p || p.fwd > 10000) continue;
+    const r = Math.max(5, Math.min(46, 34000 / p.fwd));
+    for (let stripe = -2; stripe <= 2; stripe++) {
+      ctx.fillStyle = b.colors[Math.abs(stripe) % b.colors.length];
+      ctx.beginPath(); ctx.ellipse(p.x + stripe * r * 0.34, p.y, r * 0.36, r * 1.08, 0, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(60,40,20,0.8)'; ctx.lineWidth = Math.max(1, 2.4 * p.scale);
+    ctx.beginPath(); ctx.moveTo(p.x - r * 0.4, p.y + r); ctx.lineTo(p.x - r * 0.18, p.y + r * 1.55);
+    ctx.moveTo(p.x + r * 0.4, p.y + r); ctx.lineTo(p.x + r * 0.18, p.y + r * 1.55); ctx.stroke();
+    ctx.fillStyle = '#8a5a33'; ctx.fillRect(p.x - r * 0.24, p.y + r * 1.5, r * 0.48, r * 0.36);
+  }
+  ctx.strokeStyle = 'rgba(20,34,52,0.85)'; ctx.lineWidth = 2.4;
+  for (const flock of st.flocks || []) {
+    const base = project(cam, flock.x, flock.y, flock.z, view);
+    if (!base || base.fwd > 7000) continue;
+    for (let i = 0; i < 9; i++) {
+      const bx = base.x + (i % 3 - 1) * 34 + Math.floor(i / 3) * 22;
+      const by = base.y + Math.abs(i % 3 - 1) * 13 + Math.floor(i / 3) * 9;
+      const flap = Math.sin(st.t * 9 + i * 1.7) * 6;
+      ctx.beginPath(); ctx.moveTo(bx - 11, by + flap); ctx.quadraticCurveTo(bx, by - 5, bx + 11, by + flap); ctx.stroke();
+    }
+  }
 }
